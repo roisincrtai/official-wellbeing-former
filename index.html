@@ -3,324 +3,262 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Wellbeing-Former retrieves textual evidence and uses it to assign ordinal wellbeing scores. Explore the model, benchmarks, and training workflow.">
+  <meta name="description" content="Variational Bayesian Rationale-Based Wellbeing Reasoning. Benchmark results and training instructions for Wellbeing-Former.">
   <meta name="theme-color" content="#f7f9fc">
-  <title>Wellbeing-Former · Rationale-based wellbeing reasoning</title>
+  <title>Variational Bayesian Rationale-Based Wellbeing Reasoning</title>
   <link rel="icon" href="html/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="html/css/site.css">
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
-    <div class="nav-shell">
-      <a class="brand" href="index.html">
-        <img src="html/assets/favicon.svg" width="38" height="38" alt="">
-        <span>Wellbeing-Former</span>
-      </a>
-      <nav aria-label="Main navigation">
-        <a href="#model">Model</a>
-        <a href="#benchmark">Benchmark</a>
-        <a href="#training">Training</a>
-        <a href="https://github.com/roisincrtai/official-wellbeing-former">GitHub <span aria-hidden="true">↗</span></a>
-      </nav>
-    </div>
+    <nav aria-label="Project links">
+      <a href="https://github.com/roisincrtai/official-wellbeing-former">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
   </header>
 
-  <main id="main">
-    <section class="hero" aria-labelledby="title">
-      <div>
-        <p class="eyebrow">Rationale-based wellbeing reasoning</p>
-        <h1 id="title">Wellbeing scores <em>grounded in evidence</em></h1>
-        <p class="hero-sub">Wellbeing-Former finds the words that express distress, functional disruption, and alienation. It uses those cues to assign a score for each construct.</p>
-        <div class="actions">
-          <a class="button primary" href="#benchmark">View benchmark <span aria-hidden="true">↓</span></a>
-          <a class="button" href="#training">Train the model <span aria-hidden="true">→</span></a>
-        </div>
-      </div>
-      <div class="hero-visual">
-        <figure class="evidence-card">
-          <figcaption class="eyebrow">Illustrative example</figcaption>
-          <blockquote>“The rain finally stopped, but the <mark>road was still closed</mark> and I <mark>couldn’t get to work</mark>.”</blockquote>
-          <div class="evidence-score">
-            <div>
-              <strong>Functional disruption</strong>
-              <small>Moderate evidence</small>
-            </div>
-            <div class="ordinal-scale" aria-label="Score 2 out of 3" role="img">
-              <span>0</span><span>1</span><span class="selected">2</span><span>3</span>
-            </div>
-          </div>
-        </figure>
-      </div>
-    </section>
+  <main>
+    <h1>Variational Bayesian Rationale-Based Wellbeing Reasoning</h1>
+    <div id="benchmark" class="table-scroll" tabindex="0" role="region" aria-label="Benchmark on Irish flood-related discourse">
+      <table>
+        <caption class="sr-only">Strong-baseline comparison on Irish flood-related discourse. Score assignment counts predictions within one ordinal level of the annotation as agreement. A dash indicates an unavailable or inapplicable result.</caption>
+        <colgroup><col></colgroup>
+        <colgroup span="4"></colgroup>
+        <colgroup span="3"></colgroup>
+        <colgroup><col></colgroup>
+        <thead>
+          <tr>
+            <th scope="col" rowspan="2">Method</th>
+            <th scope="colgroup" colspan="4">Score Assignment</th>
+            <th scope="colgroup" colspan="3">Rationale Retrieval</th>
+            <th scope="col" rowspan="2">Interpretable</th>
+          </tr>
+          <tr>
+            <th scope="col">Acc@1</th>
+            <th scope="col">F₁@1</th>
+            <th scope="col">κ@1</th>
+            <th scope="col">τ@1</th>
+            <th scope="col">Token Acc.</th>
+            <th scope="col">F₁</th>
+            <th scope="col">Recall</th>
+          </tr>
+        </thead>
+        <tbody class="lexicon">
+          <tr class="category"><th scope="rowgroup" colspan="9">Lexicon-Based Methods</th></tr>
+          <tr>
+            <th scope="row">VADER</th>
+            <td>0.811</td>
+            <td>0.498</td>
+            <td>0.493</td>
+            <td>0.285</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">AFINN</th>
+            <td>0.837</td>
+            <td>0.581</td>
+            <td>0.565</td>
+            <td>0.393</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Opinion Lexicon</th>
+            <td>0.814</td>
+            <td>0.508</td>
+            <td>0.501</td>
+            <td>0.297</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">SentiWordNet</th>
+            <td>0.811</td>
+            <td>0.494</td>
+            <td>0.491</td>
+            <td>0.282</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">ANEW / Warriner VAD</th>
+            <td>0.826</td>
+            <td>0.552</td>
+            <td>0.536</td>
+            <td>0.359</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">labMT / Hedonometer</th>
+            <td>0.814</td>
+            <td>0.506</td>
+            <td>0.500</td>
+            <td>0.296</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">NRC Emotion (EmoLex)</th>
+            <td>0.858</td>
+            <td>0.602</td>
+            <td>0.616</td>
+            <td>0.502</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">LIWC</th>
+            <td>0.892</td>
+            <td>0.691</td>
+            <td>0.711</td>
+            <td>0.624</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Empath</th>
+            <td>0.833</td>
+            <td>0.553</td>
+            <td>0.546</td>
+            <td>0.392</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
+          </tr>
+        </tbody>
+        <tbody class="neural">
+          <tr class="category"><th scope="rowgroup" colspan="9">Neural Language Modeling</th></tr>
+          <tr>
+            <th scope="row">BiLSTM + Linear</th>
+            <td>0.961 ± 0.011</td>
+            <td>0.821 ± 0.023</td>
+            <td>0.899 ± 0.030</td>
+            <td>0.876 ± 0.036</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <th scope="row">BiGRU + Linear</th>
+            <td>0.957 ± 0.022</td>
+            <td>0.806 ± 0.052</td>
+            <td>0.886 ± 0.058</td>
+            <td>0.864 ± 0.065</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <th scope="row">TextCNN + Linear</th>
+            <td>0.918 ± 0.027</td>
+            <td>0.714 ± 0.069</td>
+            <td>0.778 ± 0.075</td>
+            <td>0.731 ± 0.087</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <th scope="row">BERT + Linear</th>
+            <td>0.931 ± 0.011</td>
+            <td>0.766 ± 0.019</td>
+            <td>0.816 ± 0.029</td>
+            <td>0.767 ± 0.037</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+          </tr>
+        </tbody>
+        <tbody class="rationale">
+          <tr class="category"><th scope="rowgroup" colspan="9">Selective Rationalization</th></tr>
+          <tr>
+            <th scope="row">REFER</th>
+            <td>0.970 ± 0.002</td>
+            <td>0.845 ± 0.003</td>
+            <td>0.922 ± 0.004</td>
+            <td>0.896 ± 0.005</td>
+            <td>0.693 ± 0.001</td>
+            <td>0.375 ± 0.002</td>
+            <td>0.537 ± 0.004</td>
+            <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">RTP</th>
+            <td>0.966 ± 0.022</td>
+            <td>0.852 ± 0.066</td>
+            <td>0.910 ± 0.065</td>
+            <td>0.884 ± 0.081</td>
+            <td>0.693 ± 0.004</td>
+            <td>0.378 ± 0.004</td>
+            <td>0.536 ± 0.009</td>
+            <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row">N2R</th>
+            <td>0.934 ± 0.046</td>
+            <td>0.775 ± 0.085</td>
+            <td>0.825 ± 0.118</td>
+            <td>0.770 ± 0.156</td>
+            <td>0.666 ± 0.001</td>
+            <td>0.308 ± 0.008</td>
+            <td>0.411 ± 0.005</td>
+            <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
+          </tr>
+        </tbody>
+        <tbody class="llm">
+          <tr class="category"><th scope="rowgroup" colspan="9">LLM Rater Baseline</th></tr>
+          <tr>
+            <th scope="row">ChatGPT-5.6 Sol High</th>
+            <td>0.868</td>
+            <td>0.713</td>
+            <td>0.649</td>
+            <td>0.522</td>
+            <td>0.675</td>
+            <td>0.135</td>
+            <td>0.206</td>
+            <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
+          </tr>
+        </tbody>
+        <tbody class="wellbeing">
+          <tr class="category"><th scope="rowgroup" colspan="9">Ours</th></tr>
+          <tr>
+            <th scope="row">Wellbeing-Former</th>
+            <td class="best-value"><strong>0.982 ± 0.004</strong></td>
+            <td class="best-value"><strong>0.918 ± 0.016</strong></td>
+            <td class="best-value"><strong>0.953 ± 0.013</strong></td>
+            <td class="best-value"><strong>0.946 ± 0.013</strong></td>
+            <td class="best-value"><strong>0.814 ± 0.021</strong></td>
+            <td><strong>0.378 ± 0.006</strong></td>
+            <td>0.494 ± 0.046</td>
+            <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
-    <dl class="metrics" aria-label="Wellbeing-Former benchmark highlights">
-      <div><dt>Score accuracy within one level</dt><dd>0.982</dd></div>
-      <div><dt>Score F₁ within one level</dt><dd>0.918</dd></div>
-      <div><dt>Rationale token accuracy</dt><dd>0.814</dd></div>
-    </dl>
-
-    <section id="model" class="home-section" aria-labelledby="model-title">
-      <h2 id="model-title">From text to<br> rationale to score</h2>
-      <div>
-        <p class="large">A shared text encoder feeds two decoders. The evidence decoder selects tokens for a wellbeing construct. The score decoder uses the selected token representations to predict an ordinal level from 0 to 3.</p>
-        <div class="model-flow" aria-label="Model stages">
-          <div><strong>Text encoder</strong><small>Encode the discourse</small></div>
-          <span aria-hidden="true">→</span>
-          <div><strong>Evidence decoder</strong><small>Select supporting tokens</small></div>
-          <span aria-hidden="true">→</span>
-          <div><strong>Score decoder</strong><small>Predict an ordinal score</small></div>
-        </div>
-      </div>
-    </section>
-
-    <section id="benchmark" class="benchmark home-section" aria-labelledby="benchmark-title">
-      <div class="section-intro">
-        <h2 id="benchmark-title">Benchmark on Irish flood-related discourse</h2>
-        <p id="benchmark-note">Score assignment counts predictions within one ordinal level of the annotation as agreement. Rationale retrieval reports token-level accuracy, F₁, and recall. A dash indicates an unavailable or inapplicable result.</p>
-      </div>
-      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="benchmark-title">
-        <table aria-describedby="benchmark-note">
-          <caption class="sr-only">Strong-baseline comparison on Irish flood-related discourse</caption>
-          <colgroup><col></colgroup>
-          <colgroup span="4"></colgroup>
-          <colgroup span="3"></colgroup>
-          <colgroup><col></colgroup>
-          <thead>
-            <tr>
-              <th scope="col" rowspan="2">Method</th>
-              <th scope="colgroup" colspan="4">Score Assignment</th>
-              <th scope="colgroup" colspan="3">Rationale Retrieval</th>
-              <th scope="col" rowspan="2">Interpretable</th>
-            </tr>
-            <tr>
-              <th scope="col">Acc@1</th>
-              <th scope="col">F₁@1</th>
-              <th scope="col">κ@1</th>
-              <th scope="col">τ@1</th>
-              <th scope="col">Token Acc.</th>
-              <th scope="col">F₁</th>
-              <th scope="col">Recall</th>
-            </tr>
-          </thead>
-          <tbody class="lexicon">
-            <tr class="category"><th scope="rowgroup" colspan="9">Lexicon-Based Methods</th></tr>
-            <tr>
-              <th scope="row">VADER</th>
-              <td>0.811</td>
-              <td>0.498</td>
-              <td>0.493</td>
-              <td>0.285</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-              <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
-            </tr>
-            <tr>
-              <th scope="row">AFINN</th>
-              <td>0.837</td>
-              <td>0.581</td>
-              <td>0.565</td>
-              <td>0.393</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-              <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
-            </tr>
-            <tr>
-              <th scope="row">Opinion Lexicon</th>
-              <td>0.814</td>
-              <td>0.508</td>
-              <td>0.501</td>
-              <td>0.297</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-              <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
-            </tr>
-            <tr>
-              <th scope="row">SentiWordNet</th>
-              <td>0.811</td>
-              <td>0.494</td>
-              <td>0.491</td>
-              <td>0.282</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-              <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
-            </tr>
-            <tr>
-              <th scope="row">ANEW / Warriner VAD</th>
-              <td>0.826</td>
-              <td>0.552</td>
-              <td>0.536</td>
-              <td>0.359</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-              <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
-            </tr>
-            <tr>
-              <th scope="row">labMT / Hedonometer</th>
-              <td>0.814</td>
-              <td>0.506</td>
-              <td>0.500</td>
-              <td>0.296</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-              <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
-            </tr>
-            <tr>
-              <th scope="row">NRC Emotion (EmoLex)</th>
-              <td>0.858</td>
-              <td>0.602</td>
-              <td>0.616</td>
-              <td>0.502</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-              <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
-            </tr>
-            <tr>
-              <th scope="row">LIWC</th>
-              <td>0.892</td>
-              <td>0.691</td>
-              <td>0.711</td>
-              <td>0.624</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-              <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
-            </tr>
-            <tr>
-              <th scope="row">Empath</th>
-              <td>0.833</td>
-              <td>0.553</td>
-              <td>0.546</td>
-              <td>0.392</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-              <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
-            </tr>
-          </tbody>
-          <tbody class="neural">
-            <tr class="category"><th scope="rowgroup" colspan="9">Neural Language Modeling</th></tr>
-            <tr>
-              <th scope="row">BiLSTM + Linear</th>
-              <td>0.961 ± 0.011</td>
-              <td>0.821 ± 0.023</td>
-              <td>0.899 ± 0.030</td>
-              <td>0.876 ± 0.036</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-            </tr>
-            <tr>
-              <th scope="row">BiGRU + Linear</th>
-              <td>0.957 ± 0.022</td>
-              <td>0.806 ± 0.052</td>
-              <td>0.886 ± 0.058</td>
-              <td>0.864 ± 0.065</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-            </tr>
-            <tr>
-              <th scope="row">TextCNN + Linear</th>
-              <td>0.918 ± 0.027</td>
-              <td>0.714 ± 0.069</td>
-              <td>0.778 ± 0.075</td>
-              <td>0.731 ± 0.087</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-            </tr>
-            <tr>
-              <th scope="row">BERT + Linear</th>
-              <td>0.931 ± 0.011</td>
-              <td>0.766 ± 0.019</td>
-              <td>0.816 ± 0.029</td>
-              <td>0.767 ± 0.037</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-              <td>—</td>
-            </tr>
-          </tbody>
-          <tbody class="rationale">
-            <tr class="category"><th scope="rowgroup" colspan="9">Selective Rationalization</th></tr>
-            <tr>
-              <th scope="row">REFER</th>
-              <td>0.970 ± 0.002</td>
-              <td>0.845 ± 0.003</td>
-              <td>0.922 ± 0.004</td>
-              <td>0.896 ± 0.005</td>
-              <td>0.693 ± 0.001</td>
-              <td>0.375 ± 0.002</td>
-              <td>0.537 ± 0.004</td>
-              <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
-            </tr>
-            <tr>
-              <th scope="row">RTP</th>
-              <td>0.966 ± 0.022</td>
-              <td>0.852 ± 0.066</td>
-              <td>0.910 ± 0.065</td>
-              <td>0.884 ± 0.081</td>
-              <td>0.693 ± 0.004</td>
-              <td>0.378 ± 0.004</td>
-              <td>0.536 ± 0.009</td>
-              <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
-            </tr>
-            <tr>
-              <th scope="row">N2R</th>
-              <td>0.934 ± 0.046</td>
-              <td>0.775 ± 0.085</td>
-              <td>0.825 ± 0.118</td>
-              <td>0.770 ± 0.156</td>
-              <td>0.666 ± 0.001</td>
-              <td>0.308 ± 0.008</td>
-              <td>0.411 ± 0.005</td>
-              <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
-            </tr>
-          </tbody>
-          <tbody class="llm">
-            <tr class="category"><th scope="rowgroup" colspan="9">LLM Rater Baseline</th></tr>
-            <tr>
-              <th scope="row">ChatGPT-5.6 Sol High</th>
-              <td>0.868</td>
-              <td>0.713</td>
-              <td>0.649</td>
-              <td>0.522</td>
-              <td>0.675</td>
-              <td>0.135</td>
-              <td>0.206</td>
-              <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
-            </tr>
-          </tbody>
-          <tbody class="wellbeing">
-            <tr class="category"><th scope="rowgroup" colspan="9">Ours</th></tr>
-            <tr>
-              <th scope="row">Wellbeing-Former</th>
-              <td class="best-value"><strong>0.982 ± 0.004</strong></td>
-              <td class="best-value"><strong>0.918 ± 0.016</strong></td>
-              <td class="best-value"><strong>0.953 ± 0.013</strong></td>
-              <td class="best-value"><strong>0.946 ± 0.013</strong></td>
-              <td class="best-value"><strong>0.814 ± 0.021</strong></td>
-              <td><strong>0.378 ± 0.006</strong></td>
-              <td>0.494 ± 0.046</td>
-              <td class="interpretable"><span aria-hidden="true">✓</span><span class="sr-only">Yes</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="training" class="home-section" aria-labelledby="training-title">
+    <section id="training" class="training" aria-labelledby="training-title">
       <div>
         <h2 id="training-title">Train and evaluate</h2>
         <p class="section-detail">Run the supervised trainer on your own labelled corpus.</p>
@@ -342,13 +280,5 @@
       </div>
     </section>
   </main>
-
-  <footer>
-    <a class="footer-brand" href="#main">Wellbeing-Former</a>
-    <div>
-      <a href="https://github.com/roisincrtai/official-wellbeing-former">Source on GitHub</a>
-      <a href="#main">Back to top ↑</a>
-    </div>
-  </footer>
 </body>
 </html>
