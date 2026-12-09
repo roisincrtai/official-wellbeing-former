@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+import torch
 
 from scipy.stats import kendalltau
 
@@ -134,3 +135,80 @@ def ordinal_suite(a, p, K: int) -> dict:
     out = {f"exact_{k}": v for k, v in ex.items()}
     out.update({f"o1_{k}": v for k, v in o1.items()})
     return out
+
+def _lcs_len(a: list[int], b: list[int]) -> int:
+    if not a or not b:
+        return 0
+    prev = [0] * (len(b) + 1)
+    for x in a:
+        curr = [0] * (len(b) + 1)
+        for j, y in enumerate(b, 1):
+            curr[j] = prev[j - 1] + 1 if x == y else max(prev[j], curr[j - 1])
+        prev = curr
+    return prev[-1]
+
+def rouge_l_ids(a: list[int], b: list[int]) -> float:
+    if not a and not b:
+        return 1.0
+    if not a or not b:
+        return 0.0
+    lcs = _lcs_len(a, b)
+    if lcs == 0:
+        return 0.0
+    p = lcs / len(a)
+    r = lcs / len(b)
+    return 2.0 * p * r / (p + r)
+
+def jaccard_ids(a: list[int], b: list[int]) -> float:
+    sa, sb = set(a), set(b)
+    if not sa and not sb:
+        return 1.0
+    union = sa | sb
+    if not union:
+        return 0.0
+    return len(sa & sb) / len(union)
+
+def overlap_score(a: list[int], b: list[int], metric: str = "rougel") -> float:
+    return jaccard_ids(a, b) if metric == "jaccard" else rouge_l_ids(a, b)
+
+
+def attention_cue_overlap(
+    attention_weight: torch.Tensor,
+    cue_targets: torch.Tensor,
+    attention_mask: torch.Tensor,
+    input_ids: torch.Tensor,
+    *,
+    metric: str = "rougel",
+    eps: float = 1e-6,
+) -> dict:
+    B, Nq, _ = attention_weight.shape
+    ids_cpu = input_ids.detach().to("cpu")
+    per_ind: list[list[float]] = [[] for _ in range(Nq)]
+    for b in range(B):
+        valid = torch.nonzero(attention_mask[b] > 0.5, as_tuple=False).flatten()
+        if valid.numel() == 0:
+            continue
+        for i in range(Nq):
+            gt_pos = torch.nonzero(
+                (cue_targets[b, i] > 0.5) & (attention_mask[b] > 0.5),
+                as_tuple=False).flatten()
+            if gt_pos.numel() == 0:
+                continue
+            gt_ids = [int(ids_cpu[b, p]) for p in gt_pos.tolist()]
+            w_valid = attention_weight[b, i].index_select(0, valid).clamp_min(0)
+            denom = w_valid.sum()
+            if float(denom.detach()) <= eps:
+                continue
+            prob = (w_valid / (denom + eps)).detach()
+            V = int(valid.numel())
+            k = max(1, min(len(gt_ids), V))
+            top_local = torch.topk(prob, k).indices
+            top_pos = valid.index_select(0, top_local)
+            top_ids = [int(ids_cpu[b, p]) for p in sorted(top_pos.tolist())]
+            per_ind[i].append(overlap_score(top_ids, gt_ids, metric))
+    ind_means = [(sum(v) / len(v)) if v else float("nan") for v in per_ind]
+    flat = [x for v in per_ind for x in v]
+    return {
+        "per_indicator": ind_means,
+        "mean": (sum(flat) / len(flat)) if flat else float("nan"),
+    }

@@ -21,8 +21,7 @@ from wellbeing_dataset import (INDICATORS, WellbeingDataset, wellbeing_collate,
                                parse_indicators)
 from baselines.benchmark_metrics import (
     cue_retrieval_metrics, balanced_accuracy, macro_f1, off1_prf,
-    ordinal_suite, SUITE_KEYS)
-from plackett_luce_policy import explanation_score_only, grpo_cue_alignment
+    ordinal_suite, SUITE_KEYS, attention_cue_overlap)
 from helpers import (
     plot_loss, plot_acc, plot_val_acc, plot_prob,
     plot_agreement_heatmap, plot_agreement_bar, per_indicator_agreement,
@@ -35,7 +34,6 @@ from viz import (
 from rationale_model import (
     RationaleModel, ordinal_loss, ordinal_to_class_probs,
     inverse_frequency_threshold_weights)
-from bernoulli_policy import bernoulli_evidence_rl
 
 BACKBONES = {
     "bert": "bert-base-uncased",
@@ -207,8 +205,6 @@ def _print_epoch_history(hist: dict) -> None:
 def _step(model, batch, device, threshold_weights=None,
           aux_loss_coef=1.0, aux_enabled=True,
           cue_loss_coef=1.0, confid_loss_coef=1.0,
-          rl_cue_coef=1.0, rl_cue_enabled=True, rl_cue_rollout_size=16,
-          rl_act_coef=1.0, rl_act_enabled=True, rl_act_rollout_size=8,
           overlap_metric="rougel"):
     input_ids = batch["input_ids"].to(device)
     attn_mask = batch["attention_mask"].to(device)
@@ -316,35 +312,13 @@ def _step(model, batch, device, threshold_weights=None,
             confid_acc = float(
                 (conf_pred == relevant[:, None]).float().mean().item())
 
-    rl_cue_loss_val = None
-    rl_cue_reward = float("nan")
-    if (rl_cue_enabled and cue_targ is not None and rl_cue_coef > 0.0
-            and model.training):
-        rlc = bernoulli_evidence_rl(
-            out["cue_logits"], out["valid_mask"], cue_targ, input_ids, relevant,
-            group_size=rl_cue_rollout_size, metric=overlap_metric)
-        rl_cue_loss_val = rlc["policy_loss"]
-        rl_cue_reward = rlc["reward_mean"]
-
-    rl_act_loss_val = None
-    rl_act_reward = float("nan")
     explain_score = float("nan")
     explain_layers = None
     att_mean_layers = out.get("attention_layers")
-    if (rl_act_enabled and cue_targ is not None and rl_act_coef > 0.0
-            and model.training and att_mean_layers):
-        pg = grpo_cue_alignment(
-            att_mean_layers, cue_targ, attn_mask, input_ids,
-            group_size=rl_act_rollout_size, metric=overlap_metric)
-        rl_act_loss_val = pg["policy_loss"]
-        rl_act_reward = pg["reward_mean"]
-        explain_layers = pg["explain_layers"]
-        if explain_layers:
-            explain_score = explain_layers[-1]
-    elif cue_targ is not None and att_mean_layers:
+    if cue_targ is not None and att_mean_layers:
         which = att_mean_layers if model.training else [att_mean_layers[-1]]
-        ex = [explanation_score_only(al, cue_targ, attn_mask, input_ids,
-                                     metric=overlap_metric)["mean"]
+        ex = [attention_cue_overlap(al, cue_targ, attn_mask, input_ids,
+                                    metric=overlap_metric)["mean"]
               for al in which]
         if model.training:
             explain_layers = ex
@@ -365,10 +339,6 @@ def _step(model, batch, device, threshold_weights=None,
     aux_loss_val = torch.stack(aux_parts).sum() if aux_parts else None
     if aux_loss_val is not None:
         loss = loss + aux_loss_coef * aux_loss_val
-    if rl_cue_loss_val is not None:
-        loss = loss + rl_cue_coef * rl_cue_loss_val
-    if rl_act_loss_val is not None:
-        loss = loss + rl_act_coef * rl_act_loss_val
 
     ord_logits_d = ord_logits.detach()
     probs = ordinal_to_class_probs(ord_logits_d)
@@ -409,12 +379,6 @@ def _step(model, batch, device, threshold_weights=None,
         "confid_loss": (float(confid_final.detach())
                         if confid_final is not None else None),
         "confid_acc": confid_acc,
-        "rl_cue_loss": (float(rl_cue_loss_val.detach())
-                        if rl_cue_loss_val is not None else None),
-        "rl_cue_reward": rl_cue_reward,
-        "rl_act_loss": (float(rl_act_loss_val.detach())
-                        if rl_act_loss_val is not None else None),
-        "rl_act_reward": rl_act_reward,
         "explain": explain_score,
         "explain_layers": explain_layers,
         "correct": correct, "seen": seen, "thr_correct": thr_correct,
@@ -428,8 +392,6 @@ def train_epoch(model, loader, opt, device, epoch, total_epochs,
                 threshold_weights=None, viz_hook=None, *,
                 aux_loss_coef=1.0, aux_enabled=True, cue_loss_coef=1.0,
                 confid_loss_coef=1.0,
-                rl_cue_coef=1.0, rl_cue_enabled=True, rl_cue_rollout_size=16,
-                rl_act_coef=1.0, rl_act_enabled=True, rl_act_rollout_size=8,
                 overlap_metric="rougel", hist=None):
     model.train(); model.encoder.eval()
     sums = {"loss": 0.0, "correct": 0, "seen": 0, "thr_correct": None}
@@ -441,10 +403,6 @@ def train_epoch(model, loader, opt, device, epoch, total_epochs,
                       aux_loss_coef=aux_loss_coef, aux_enabled=aux_enabled,
                       cue_loss_coef=cue_loss_coef,
                       confid_loss_coef=confid_loss_coef,
-                      rl_cue_coef=rl_cue_coef, rl_cue_enabled=rl_cue_enabled,
-                      rl_cue_rollout_size=rl_cue_rollout_size,
-                      rl_act_coef=rl_act_coef, rl_act_enabled=rl_act_enabled,
-                      rl_act_rollout_size=rl_act_rollout_size,
                       overlap_metric=overlap_metric)
         opt.zero_grad()
         stats["loss"].backward()
@@ -477,16 +435,11 @@ def train_epoch(model, loader, opt, device, epoch, total_epochs,
         if hist is not None:
             sh = hist.setdefault("regularizers", {
                 "step": [], "total_loss": [], "ord_loss": [], "aux_loss": [],
-                "cue_loss": [], "confid_loss": [], "rl_loss": [], "reward": [],
-                "rl_cue_loss": [], "rl_cue_reward": [],
-                "rl_act_loss": [], "rl_act_reward": [],
-                "kl": [], "elbo": [],
+                "cue_loss": [], "confid_loss": [], "kl": [], "elbo": [],
                 "explain": [], "ord_acc": [], "cue_acc": [],
                 "confid_acc": []})
             for k in ("total_loss", "ord_loss", "aux_loss", "cue_loss",
-                      "confid_loss", "rl_loss", "reward",
-                      "rl_cue_loss", "rl_cue_reward", "rl_act_loss", "rl_act_reward",
-                      "kl", "elbo",
+                      "confid_loss", "kl", "elbo",
                       "explain", "ord_acc", "cue_acc", "confid_acc"):
                 sh.setdefault(k, [])
             sh["step"].append(len(sh["step"]) + 1)
@@ -496,13 +449,7 @@ def train_epoch(model, loader, opt, device, epoch, total_epochs,
             _push("total_loss", total_loss); _push("ord_loss", stats.get("ord_loss"))
             _push("aux_loss", stats.get("aux_loss")); _push("cue_loss", stats.get("cue_loss"))
             _push("confid_loss", stats.get("confid_loss"))
-            _push("rl_cue_loss", stats.get("rl_cue_loss"))
-            _push("rl_cue_reward", stats.get("rl_cue_reward"))
-            _push("rl_act_loss", stats.get("rl_act_loss"))
-            _push("rl_act_reward", stats.get("rl_act_reward"))
             _push("kl", stats.get("kl")); _push("elbo", stats.get("elbo"))
-            _push("rl_loss", stats.get("rl_act_loss"))
-            _push("reward", stats.get("rl_act_reward"))
             _push("explain", stats.get("explain")); _push("ord_acc", b_ord_acc)
             _push("cue_acc", stats.get("cue_acc"))
             _push("confid_acc", stats.get("confid_acc"))
@@ -523,10 +470,6 @@ def train_epoch(model, loader, opt, device, epoch, total_epochs,
               f"cue_acc={_f(stats.get('cue_acc'))}")
         print(f"  relev  : rel_loss={_f(stats.get('confid_loss'))} "
               f"rel_acc={_f(stats.get('confid_acc'))}")
-        print(f"  rl_cue : rl_cue_loss={_f(stats.get('rl_cue_loss'))} "
-              f"rl_cue_reward={_f(stats.get('rl_cue_reward'))}")
-        print(f"  rl_act : rl_act_loss={_f(stats.get('rl_act_loss'))} "
-              f"rl_act_reward={_f(stats.get('rl_act_reward'))}")
         print(f"  aux    : aux_loss={_f(stats.get('aux_loss'))}")
         print(f"  total  : total_loss={_f(total_loss)}", flush=True)
 
@@ -757,13 +700,6 @@ def _run_single(args) -> None:
         print("[cache] frozen-backbone feature cache ON")
     print(f"[model] EvidenceDecoder layers={args.evidence_decoder_layers} "
           f"ScoreDecoder layers={args.score_decoder_layers} hidden={args.hidden}")
-    print(f"[rl_cue] Bernoulli evidence-policy RL "
-          f"{'ON' if args.rl_cue_enabled else 'OFF (--no-rl_cue)'}  "
-          f"coef={args.rl_cue_coef} rollout={args.rl_cue_rollout_size}")
-    print(f"[rl_act] activation-rationale alignment RL "
-          f"{'ON' if args.rl_act_enabled else 'OFF (--no-rl_act)'}  "
-          f"coef={args.rl_act_coef} rollout={args.rl_act_rollout_size} "
-          f"metric={args.overlap_metric}")
     n_tr = sum(p.numel() for p in model.parameters() if p.requires_grad)
     print(f"[model] trainable params: {n_tr:,} (backbone frozen)")
 
@@ -800,25 +736,19 @@ def _run_single(args) -> None:
         prior_tag = f"{args.prior}_nomod"
     else:
         prior_tag = args.prior
-    _rl_tags = ([] + (["rlcue"] if args.rl_cue_enabled else [])
-                + (["rlact"] if args.rl_act_enabled else []))
-    rl_suffix = ("_" + "_".join(_rl_tags)) if _rl_tags else "_norl"
-    _any_rl = args.rl_cue_enabled or args.rl_act_enabled
     ind_tag = ("all" if len(indicators) == len(INDICATORS)
                else "c" + "".join(str(INDICATORS.index(i) + 1) for i in indicators))
     cue_tag = "" if args.cue_cond_method == "xattn" else "_prompt"
     cue_tag += "" if args.cue_sampling else "_truecue"
     cue_tag += "" if args.gumbel_sigmoid else "_hardz"
-    run_suffix = f"_rationale_{args.backbone}_{prior_tag}_{ind_tag}{cue_tag}{rl_suffix}"
+    run_suffix = f"_rationale_{args.backbone}_{prior_tag}_{ind_tag}{cue_tag}"
     viz_suffix = run_suffix
     _ann_tag = ("all" if annotators is None
                 else "-".join(sorted(a.replace("/", "-").replace(" ", "-")
                                      for a in annotators)) or "all")
-    _cue_tag = "cuerl" if args.rl_cue_enabled else "nocuerl"
-    _act_tag = "actrl" if args.rl_act_enabled else "noactrl"
     _samp_tag = "soft" if args.gumbel_sigmoid else "hard"
     run_cfg = (f"{args.backbone}_{args.dataset}_{_ann_tag}_"
-               f"{args.cue_cond_method}_{_samp_tag}_{_cue_tag}_{_act_tag}")
+               f"{args.cue_cond_method}_{_samp_tag}")
     _seed_sub = f"seed{args.seed}"
     _ckpt_root = Path(args.checkpoint_dir)
     if not _ckpt_root.is_absolute():
@@ -870,14 +800,6 @@ def _run_single(args) -> None:
                     plots_dir / f"lexicon_projection{viz_suffix}.pdf",
                     prior=args.prior, indicators=indicators,
                     construct_names=[INDICATOR_NAMES.get(_i, _i) for _i in indicators])
-            plot_step_series(_h, plots_dir / f"rl_cue_loss{viz_suffix}.pdf",
-                             "rl_cue_loss", "policy loss")
-            plot_step_series(_h, plots_dir / f"rl_cue_reward{viz_suffix}.pdf",
-                             "rl_cue_reward", "reward  ROUGE-L", trend=True)
-            plot_step_series(_h, plots_dir / f"rl_act_loss{viz_suffix}.pdf",
-                             "rl_act_loss", "policy loss")
-            plot_step_series(_h, plots_dir / f"rl_act_reward{viz_suffix}.pdf",
-                             "rl_act_reward", "reward  ROUGE-L", trend=True)
             plot_step_series(_h, plots_dir / f"KL{viz_suffix}.pdf",
                              "kl", r"$D_{KL}[q^\star\,\|\,p_\phi]$", trend=True,
                              color="#059669", trend_color="#059669")
@@ -895,12 +817,12 @@ def _run_single(args) -> None:
                 plot_discourse_cue_choice(
                     model, tokenizer, device, _REPO_ROOT / "discourse_samples.txt",
                     plots_dir / f"discourse_samples_attentions_c{_j+1}{viz_suffix}.html",
-                    max_len=args.max_len, rl_enabled=_any_rl,
+                    max_len=args.max_len,
                     construct=_j, construct_name=INDICATOR_NAMES.get(_ind, _ind))
             plot_discourse_cues_per_construct(
                 model, tokenizer, device, _REPO_ROOT / "discourse_samples.txt",
                 plots_dir / f"discourse_samples_cues{viz_suffix}.html",
-                max_len=args.max_len, rl_enabled=_any_rl,
+                max_len=args.max_len,
                 construct_names=[INDICATOR_NAMES.get(_i, _i) for _i in indicators])
             _unc_tail = viz_suffix.replace("_rationale", "", 1)
             plot_discourse_uncertainty(
@@ -943,10 +865,6 @@ def _run_single(args) -> None:
                          aux_loss_coef=args.aux_loss_coef, aux_enabled=args.aux_enabled,
                          cue_loss_coef=args.beta,
                          confid_loss_coef=args.confid_loss_coef,
-                         rl_cue_coef=args.rl_cue_coef, rl_cue_enabled=args.rl_cue_enabled,
-                         rl_cue_rollout_size=args.rl_cue_rollout_size,
-                         rl_act_coef=args.rl_act_coef, rl_act_enabled=args.rl_act_enabled,
-                         rl_act_rollout_size=args.rl_act_rollout_size,
                          overlap_metric=args.overlap_metric, hist=hist)
         vl = eval_epoch(model, val_loader, device, epoch, args.epochs,
                         threshold_weights=threshold_weights)
@@ -1128,21 +1046,8 @@ def main() -> None:
                         "(= L_cue), the Lagrange multiplier of the constrained "
                         "ELBO in Sec. 3.")
     p.add_argument("--confid_loss_coef", type=float, default=1.0)
-    p.add_argument("--rl_cue_coef", type=float, default=1.0)
-    p.add_argument("--rl_cue_rollout_size", type=int, default=16,
-                   help="Bernoulli rollouts per (post, construct) for the cue RL.")
-    p.add_argument("--no-rl_cue", "--no_rl_cue", dest="rl_cue_enabled",
-                   action="store_false",
-                   help="disable the Bernoulli evidence-policy RL (rl_cue).")
-    p.add_argument("--rl_act_coef", type=float, default=1.0)
-    p.add_argument("--rl_act_rollout_size", type=int, default=8,
-                   help="GRPO rollouts per (post, construct, layer) for the "
-                        "activation-alignment RL.")
-    p.add_argument("--no-rl_act", "--no_rl_act", dest="rl_act_enabled",
-                   action="store_false",
-                   help="disable the activation-rationale alignment RL (rl_act).")
     p.add_argument("--overlap_metric", choices=["rougel", "jaccard"], default="rougel",
-                   help="cue-retrieval overlap metric (rl_act reward + viz).")
+                   help="Attention-to-annotation cue overlap metric.")
     p.add_argument("--prior", choices=["wordnet", "nrc", "liwc"], default="wordnet")
     p.add_argument("--no-prior", dest="prior_enabled", action="store_false",
                    help="disable the prior ENTIRELY: no cross-attention into the "
@@ -1158,7 +1063,7 @@ def main() -> None:
     p.add_argument("--no-inverse_freq", dest="inverse_freq", action="store_false")
     p.add_argument("--no-feature-cache", dest="feature_cache", action="store_false")
     p.add_argument("--no-resume", dest="resume", action="store_false")
-    p.set_defaults(aux_enabled=True, rl_cue_enabled=True, rl_act_enabled=True,
+    p.set_defaults(aux_enabled=True,
                    prior_enabled=True, prior_modulation=True, cue_sampling=True,
                    gumbel_sigmoid=True,
                    inverse_freq=True, feature_cache=True, resume=True)

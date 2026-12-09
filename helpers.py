@@ -85,10 +85,9 @@ def plot_loss(hist: dict, path: Path) -> None:
     _grid_step_plot(reg, path, [
         ("total_loss",  "total loss",        "#111827"),
         ("ord_loss",    "ordinal (score) loss", "#2563eb"),
-        ("aux_loss",    "aux (deep-sup: ord+cue+confid+rl)", "#60a5fa"),
+        ("aux_loss",    "aux (deep-sup: ord+cue+confid)", "#60a5fa"),
         ("cue_loss",    "cue loss",          "#dc2626"),
         ("confid_loss", "confidence loss",   "#059669"),
-        ("rl_loss",     "RL (GRPO) loss",    "#7c3aed"),
     ], max_cols=3, ylabel="loss")
 
 def plot_acc(hist: dict, path: Path) -> None:
@@ -338,7 +337,7 @@ def plot_activation_alignment(hist: dict, path: Path,
     if not keys or not step:
         fig, ax = plt.subplots(figsize=(8, 5))
         ax.axis("off")
-        ax.text(0.5, 0.5, "no per-layer explainability yet (needs cues + RL)",
+        ax.text(0.5, 0.5, "No attention overlap available",
                 ha="center", va="center", color="#6b7280")
         fig.savefig(path, bbox_inches="tight"); plt.close(fig)
         return
@@ -362,7 +361,7 @@ def plot_activation_alignment(hist: dict, path: Path,
                     color="#9ca3af", transform=ax.transAxes)
         ax.set_title(f"Layer #{li}")
         ax.set_ylim(-0.02, 1.02)
-        ax.set_xlabel("step"); ax.set_ylabel("ROUGE-L")
+        ax.set_xlabel("step"); ax.set_ylabel(metric_name)
         ax.grid(True, ls=":", alpha=0.4)
     for j in range(len(keys), nrows * ncols):
         axes[j // ncols][j % ncols].axis("off")

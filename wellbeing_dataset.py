@@ -184,8 +184,7 @@ class WellbeingDataset(Dataset):
             1 for it in self.items
             if any(it.get("cues", {}).get(ind) for ind in self.indicators))
         print(f"[dataset {dataset}] cue supervision: {n_with_cues}/"
-              f"{len(self.items)} row(s) carry >=1 annotator cue span "
-              f"(rows with no cues contribute no cue/RL signal)")
+              f"{len(self.items)} row(s) carry >=1 annotator cue span")
         print(f"[dataset {dataset}] merged {len(annot_files)} annotator file(s), "
               f"{len(self.items)} annotated rows total "
               f"(relevant={n_rel}, irrelevant={n_irr}"

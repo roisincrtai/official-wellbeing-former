@@ -146,7 +146,7 @@ def plot_step_series(hist: dict, path: Path, key: str, ylabel: str,
     v = np.asarray([float(z) if z is not None else np.nan for z in vals], dtype=float)
     n = min(len(x), len(v))
     if n == 0 or not np.isfinite(v[:n]).any():
-        ax.text(0.5, 0.5, "no trace (RL off / no cues)", ha="center", va="center",
+        ax.text(0.5, 0.5, "No values available", ha="center", va="center",
                 color="#6b7280", transform=ax.transAxes)
     else:
         x, v = x[:n], v[:n]
@@ -191,7 +191,6 @@ def _hard_overlay_html(tokens: list[str], selected: list[bool], color: str) -> s
 def plot_discourse_cue_choice(model, tokenizer, device, txt_path: Path,
                               html_path: Path, max_len: int = 250,
                               color: str | None = None,
-                              rl_enabled: bool = True,
                               construct: int | None = None,
                               construct_name: str | None = None) -> bool:
     if color is None:
@@ -276,19 +275,17 @@ def plot_discourse_cue_choice(model, tokenizer, device, txt_path: Path,
             f'<pre style="{_pre_style}">{html.escape(code)}</pre></div>')
     parts.append('</div>')
 
-    mode = "rl" if rl_enabled else "norl"
     rule = "% " + "-" * 69
-    header = ("% Cue selection with reinforcement learning" if rl_enabled
-              else "% Cue selection without reinforcement learning")
+    header = "% Cue selection by layer"
     combo = [rule, header, rule]
     for li, code in enumerate(layer_codes):
-        combo.append(f"\\def\\{mode}layer{_num_word(li)}{{%")
+        combo.append(f"\\def\\cuelayer{_num_word(li)}{{%")
         combo.append(code + "%")
         combo.append("}")
     combined = "\n".join(combo)
     parts.append(
         f'<div class="block"><h3>Ready-to-copy LaTeX &mdash; all layers '
-        f'(<code>\\{mode}layer&hellip;</code>):</h3>'
+        f'(<code>\\cuelayer&hellip;</code>):</h3>'
         f'<pre style="{_pre_style}">{html.escape(combined)}</pre></div>')
     parts.append("</body></html>")
 
@@ -301,7 +298,6 @@ def plot_discourse_cue_choice(model, tokenizer, device, txt_path: Path,
 def plot_discourse_cues_per_construct(model, tokenizer, device, txt_path: Path,
                                       html_path: Path, max_len: int = 250,
                                       color: str | None = None,
-                                      rl_enabled: bool = True,
                                       construct_names: list[str] | None = None) -> bool:
     if color is None:
         color = _DISCOURSE_HIGHLIGHT_COLOR
@@ -359,7 +355,6 @@ def plot_discourse_cues_per_construct(model, tokenizer, device, txt_path: Path,
         f'</pre></div>')
     parts.append('<div class="block"><h3>Predicted cues per construct '
                  '(rendered text + LaTeX code):</h3>')
-    mode = "rl" if rl_enabled else "norl"
     construct_codes: list[str] = []
     for i in range(Nq):
         p_row = prob[i][kept_idx]
@@ -399,18 +394,16 @@ def plot_discourse_cues_per_construct(model, tokenizer, device, txt_path: Path,
     parts.append('</div>')
 
     rule = "% " + "-" * 69
-    header = ("% Predicted cues per construct with reinforcement learning"
-              if rl_enabled else
-              "% Predicted cues per construct without reinforcement learning")
+    header = "% Predicted cues per construct"
     combo = [rule, header, rule]
     for i, code in enumerate(construct_codes):
-        combo.append(f"\\def\\{mode}cue{_num_word(i)}{{%")
+        combo.append(f"\\def\\constructcue{_num_word(i)}{{%")
         combo.append(code + "%")
         combo.append("}")
     combined = "\n".join(combo)
     parts.append(
         f'<div class="block"><h3>Ready-to-copy LaTeX &mdash; all constructs '
-        f'(<code>\\{mode}cue&hellip;</code>):</h3>'
+        f'(<code>\\constructcue&hellip;</code>):</h3>'
         f'<pre style="{_pre_style}">{html.escape(combined)}</pre></div>')
     parts.append("</body></html>")
 
