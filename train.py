@@ -980,7 +980,7 @@ def _run_single(args) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(
         description="Train the rationale-based Bayesian wellbeing model.")
-    p.add_argument("--dataset", default="mcl")
+    p.add_argument("--dataset", required=True, help="Name used in corpus and annotation paths.")
     p.add_argument("--indicators", default="I1_distress,I2_functional_disruption",
                    help="constructs to train/evaluate on: 'all' or a comma-"
                         "separated subset of "

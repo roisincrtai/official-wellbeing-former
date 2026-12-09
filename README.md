@@ -1,8 +1,8 @@
 # Wellbeing Former
 
-1. **Prepare the data.** Save a JSON array of records with `id` and `text` under `data/posts/<dataset>/digieire_wellbeing_dataset_<dataset>.json`.
-2. **Score the supervision data.** Use frontier LLMs to label relevance, assign a 0–3 score per wellbeing indicator, and mark supporting word spans. Save the labels under `data/annotations/<dataset>/` as `digieire_wellbeing_dataset_<dataset>_<annotator>_annotated.json`.
-3. **Train Wellbeing Former.** Install dependencies with `python -m pip install -r requirements.txt`, then run `python train.py --dataset <dataset> --dataset_root data/posts --annotations_root data/annotations --no-prior`.
+1. **Prepare the data.** Save a JSON array of records with `id` and `text` under `data/posts/<dataset>/wellbeing_dataset_<dataset>.json`.
+2. **Score the supervision data.** Use frontier LLMs to label relevance, assign a 0–3 score per wellbeing indicator, and mark supporting word spans. Save the labels under `data/annotations/<dataset>/` as `wellbeing_dataset_<dataset>_<annotator>_annotated.json`.
+3. **Train Wellbeing Former.** Run `./scripts/setup_venv.sh`, then run `.venv/bin/python train.py --dataset <dataset> --dataset_root data/posts --annotations_root data/annotations --no-prior`.
 4. **Evaluate.** Read the held-out validation metrics in `history*.json` under `checkpoints/`.
 
 ## Strong-baseline comparison on Irish flood-related discourse

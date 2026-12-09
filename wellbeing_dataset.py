@@ -70,17 +70,17 @@ class WellbeingDataset(Dataset):
                          else Path(annotations_root)) / dataset
         if root is None:
             compiled_path = (project / "dataset_derived" / dataset
-                              / f"digieire_wellbeing_dataset_{dataset}.json")
+                              / f"wellbeing_dataset_{dataset}.json")
         else:
             compiled_path = (Path(root)
-                              / f"digieire_wellbeing_dataset_{dataset}.json")
+                              / f"wellbeing_dataset_{dataset}.json")
 
         annot_files = sorted(annotated_dir.glob(
-            f"digieire_wellbeing_dataset_{dataset}_*_annotated.json"))
+            f"wellbeing_dataset_{dataset}_*_annotated.json"))
         if not annot_files:
             raise RuntimeError(
                 f"no annotated JSONs found in {annotated_dir}\n"
-                f"  looking for: digieire_wellbeing_dataset_{dataset}_"
+                f"  looking for: wellbeing_dataset_{dataset}_"
                 f"*_annotated.json")
 
         allowlist: set[str] | None
