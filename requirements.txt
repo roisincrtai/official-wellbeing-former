@@ -1,0 +1,7 @@
+ijson
+matplotlib
+numpy
+scikit-learn
+scipy
+torch>=2.6
+transformers>=4.57,<6
